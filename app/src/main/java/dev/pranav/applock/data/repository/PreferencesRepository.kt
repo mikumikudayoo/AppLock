@@ -50,14 +50,6 @@ class PreferencesRepository(context: Context) {
         return settingsPrefs.getString(KEY_LOCK_TYPE, LOCK_TYPE_PIN) ?: LOCK_TYPE_PIN
     }
 
-    fun setBiometricAuthEnabled(enabled: Boolean) {
-        settingsPrefs.edit { putBoolean(KEY_BIOMETRIC_AUTH_ENABLED, enabled) }
-    }
-
-    fun isBiometricAuthEnabled(): Boolean {
-        return settingsPrefs.getBoolean(KEY_BIOMETRIC_AUTH_ENABLED, false)
-    }
-
     fun setUseMaxBrightness(enabled: Boolean) {
         settingsPrefs.edit { putBoolean(KEY_USE_MAX_BRIGHTNESS, enabled) }
     }
@@ -160,7 +152,6 @@ class PreferencesRepository(context: Context) {
 
         private const val KEY_PASSWORD = "password"
         private const val KEY_PATTERN = "pattern"
-        private const val KEY_BIOMETRIC_AUTH_ENABLED = "use_biometric_auth"
         private const val KEY_DISABLE_HAPTICS = "disable_haptics"
         private const val KEY_USE_MAX_BRIGHTNESS = "use_max_brightness"
         private const val KEY_ANTI_UNINSTALL = "anti_uninstall"

@@ -9,8 +9,6 @@ import androidx.activity.addCallback
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -36,11 +34,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import dev.pranav.applock.R
@@ -51,21 +49,15 @@ import dev.pranav.applock.data.repository.AppLockRepository
 import dev.pranav.applock.data.repository.PreferencesRepository
 import dev.pranav.applock.services.AppLockManager
 import dev.pranav.applock.ui.icons.Backspace
-import dev.pranav.applock.ui.icons.Fingerprint
 import dev.pranav.applock.ui.theme.AppLockTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.util.concurrent.Executor
 
 class PasswordOverlayActivity : FragmentActivity() {
-    private lateinit var executor: Executor
-    private lateinit var biometricPrompt: BiometricPrompt
-    private lateinit var promptInfo: BiometricPrompt.PromptInfo
     private lateinit var appLockRepository: AppLockRepository
     internal var lockedPackageNameFromIntent: String? = null
     internal var triggeringPackageNameFromIntent: String? = null
 
-    private var isBiometricPromptShowingLocal = false
     private var movedToBackground = false
     private var appName: String = ""
 
@@ -93,20 +85,6 @@ class PasswordOverlayActivity : FragmentActivity() {
         setupWindow()
         loadAppNameAndSetupUI()
     }
-
-    override fun onPostCreate(savedInstanceState: Bundle?) {
-        super.onPostCreate(savedInstanceState)
-        setupBiometricPromptInternal()
-    }
-
-    override fun onPostResume() {
-        super.onPostResume()
-        setupBiometricPromptInternal()
-        if (appLockRepository.isBiometricAuthEnabled()) {
-            triggerBiometricPrompt()
-        }
-    }
-
 
     private fun setupWindow() {
         window.addFlags(
@@ -195,9 +173,7 @@ class PasswordOverlayActivity : FragmentActivity() {
                         else -> {
                             PasswordOverlayScreen(
                                 modifier = Modifier.padding(innerPadding),
-                                showBiometricButton = appLockRepository.isBiometricAuthEnabled(),
                                 fromMainActivity = false,
-                                onBiometricAuth = { triggerBiometricPrompt() },
                                 onAuthSuccess = {},
                                 lockedAppName = appName,
                                 triggeringPackageName = triggeringPackageNameFromIntent,
@@ -209,45 +185,6 @@ class PasswordOverlayActivity : FragmentActivity() {
             }
         }
     }
-
-    private fun setupBiometricPromptInternal() {
-        executor = ContextCompat.getMainExecutor(this)
-        biometricPrompt =
-            BiometricPrompt(this@PasswordOverlayActivity, executor, authenticationCallbackInternal)
-
-        val appNameForPrompt = appName.ifEmpty { getString(R.string.this_app) }
-        promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(getString(R.string.unlock_app_title, appNameForPrompt))
-            .setSubtitle(getString(R.string.confirm_biometric_subtitle))
-            .setNegativeButtonText(getString(R.string.use_pin_button))
-            .setAllowedAuthenticators(
-                BiometricManager.Authenticators.BIOMETRIC_WEAK or
-                        BiometricManager.Authenticators.BIOMETRIC_STRONG
-            )
-            .setConfirmationRequired(false)
-            .build()
-    }
-
-    private val authenticationCallbackInternal =
-        object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                super.onAuthenticationError(errorCode, errString)
-                isBiometricPromptShowingLocal = false
-                AppLockManager.reportBiometricAuthFinished()
-                Log.w(TAG, "Authentication error: $errString ($errorCode)")
-            }
-
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                super.onAuthenticationSucceeded(result)
-                isBiometricPromptShowingLocal = false
-                lockedPackageNameFromIntent?.let { pkgName ->
-                    AppLockManager.temporarilyUnlockAppWithBiometrics(pkgName)
-                    // Fix: Do NOT relaunch the app. Just finish the overlay to reveal the underlying activity.
-                    // This preserves the navigation stack/state of the locked app.
-                }
-                finishAfterTransition()
-            }
-        }
 
     override fun onResume() {
         super.onResume()
@@ -269,25 +206,10 @@ class PasswordOverlayActivity : FragmentActivity() {
         }
     }
 
-    fun triggerBiometricPrompt() {
-        if (appLockRepository.isBiometricAuthEnabled()) {
-            AppLockManager.reportBiometricAuthStarted()
-            isBiometricPromptShowingLocal = true
-            try {
-                biometricPrompt.authenticate(promptInfo)
-            } catch (e: Exception) {
-                Log.e(TAG, "Error calling biometricPrompt.authenticate: ${e.message}", e)
-                isBiometricPromptShowingLocal = false
-                AppLockManager.reportBiometricAuthFinished()
-            }
-        }
-    }
-
     override fun onPause() {
         super.onPause()
-        if (!isBiometricPromptShowingLocal && !movedToBackground) {
+        if (!movedToBackground) {
             AppLockManager.isLockScreenShown.set(false)
-            AppLockManager.reportBiometricAuthFinished()
             finish()
         }
     }
@@ -302,7 +224,6 @@ class PasswordOverlayActivity : FragmentActivity() {
         movedToBackground = true
         AppLockManager.isLockScreenShown.set(false)
         if (!isFinishing && !isDestroyed) {
-            AppLockManager.reportBiometricAuthFinished()
             finish()
         }
     }
@@ -310,7 +231,6 @@ class PasswordOverlayActivity : FragmentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         AppLockManager.isLockScreenShown.set(false)
-        AppLockManager.reportBiometricAuthFinished()
         Log.d(TAG, "PasswordOverlayActivity onDestroy for $lockedPackageNameFromIntent")
     }
 }
@@ -320,9 +240,7 @@ class PasswordOverlayActivity : FragmentActivity() {
 @Composable
 fun PasswordOverlayScreen(
     modifier: Modifier = Modifier,
-    showBiometricButton: Boolean = false,
     fromMainActivity: Boolean = false,
-    onBiometricAuth: () -> Unit = {},
     onAuthSuccess: () -> Unit,
     lockedAppName: String? = null,
     triggeringPackageName: String? = null,
@@ -361,6 +279,7 @@ fun PasswordOverlayScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
+                    Text(stringResource(R.string.authentication_greeting))
                     Text(
                         text = if (!fromMainActivity && !lockedAppName.isNullOrEmpty())
                             "Continue to $lockedAppName"
@@ -403,9 +322,7 @@ fun PasswordOverlayScreen(
                     KeypadSection(
                         passwordState = passwordState,
                         minLength = minLength,
-                        showBiometricButton = showBiometricButton,
                         fromMainActivity = fromMainActivity,
-                        onBiometricAuth = onBiometricAuth,
                         onAuthSuccess = onAuthSuccess,
                         onPinAttempt = onPinAttempt,
                         onPasswordChange = {
@@ -431,6 +348,7 @@ fun PasswordOverlayScreen(
                 val topSpacerHeight = if (screenHeightDp < 600.dp) 12.dp else 48.dp
                 Spacer(modifier = Modifier.height(topSpacerHeight))
 
+                Text(stringResource(R.string.authentication_greeting))
                 Text(
                     text = if (!fromMainActivity && !lockedAppName.isNullOrEmpty())
                         "Continue to $lockedAppName"
@@ -472,9 +390,7 @@ fun PasswordOverlayScreen(
                 KeypadSection(
                     passwordState = passwordState,
                     minLength = minLength,
-                    showBiometricButton = showBiometricButton,
                     fromMainActivity = fromMainActivity,
-                    onBiometricAuth = onBiometricAuth,
                     onAuthSuccess = onAuthSuccess,
                     onPinAttempt = onPinAttempt,
                     onPasswordChange = {
@@ -639,9 +555,7 @@ fun PasswordIndicators(
 fun KeypadSection(
     passwordState: MutableState<String>,
     minLength: Int,
-    showBiometricButton: Boolean,
     fromMainActivity: Boolean = false,
-    onBiometricAuth: () -> Unit,
     onAuthSuccess: () -> Unit,
     onPinAttempt: ((pin: String) -> Boolean)? = null,
     onPasswordChange: () -> Unit,
@@ -675,7 +589,7 @@ fun KeypadSection(
     }
 
     // Calculate available height for keypad (heuristic)
-    // 4 rows of buttons + 3 spacings + biometric button (optional)
+    // 4 rows of buttons + 3 spacings
     // Estimate top content takes ~200dp
     val estimatedTopContentHeight = 220.dp
     val availableHeight = screenHeightDp - estimatedTopContentHeight
@@ -686,8 +600,7 @@ fun KeypadSection(
             screenHeightDp,
             isLandscape,
             buttonSpacing,
-            horizontalPadding,
-            showBiometricButton
+            horizontalPadding
         ) {
             if (isLandscape) {
                 val availableLandscapeHeight = screenHeightDp * 0.8f
@@ -706,11 +619,7 @@ fun KeypadSection(
 
                 // Height constraint for portrait
                 val totalVerticalSpacing = buttonSpacing * 3
-                // If biometric button is shown, it takes extra space, but it's floating or above?
-                // In the current layout, it's inside the column at the top.
-                val biometricAllowance = if (showBiometricButton) 60.dp else 0.dp
-                val heightBasedSize =
-                    (availableHeight - totalVerticalSpacing - biometricAllowance) / 4f
+                val heightBasedSize = (availableHeight - totalVerticalSpacing) / 4f
 
                 minOf(widthBasedSize, heightBasedSize)
             }
@@ -768,22 +677,6 @@ fun KeypadSection(
                 .padding(bottom = 8.dp)
         }
     ) {
-        if (showBiometricButton) {
-            FilledTonalIconButton(
-                onClick = onBiometricAuth,
-                modifier = Modifier.size(44.dp),
-                shape = RoundedCornerShape(40),
-            ) {
-                Icon(
-                    imageVector = Fingerprint,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(10.dp),
-                    contentDescription = stringResource(R.string.biometric_authentication_cd),
-                    tint = MaterialTheme.colorScheme.surfaceTint
-                )
-            }
-        }
         KeypadRow(
             disableHaptics = disableHaptics,
             keys = listOf("1", "2", "3"),
@@ -906,6 +799,7 @@ fun KeypadRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         keys.forEachIndexed { index, key ->
+            val icon = icons.getOrNull(index)
             val interactionSource = remember { MutableInteractionSource() }
 
             val isPressed by interactionSource.collectIsPressedAsState()
@@ -913,7 +807,7 @@ fun KeypadRow(
             val targetColor = if (isPressed) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {
-                if (icons.isNotEmpty() && index < icons.size && icons[index] != null) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceBright
+                if (icon != null) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceBright
             }
 
             val animatedContainerColor by animateColorAsState(
@@ -922,22 +816,14 @@ fun KeypadRow(
                 label = "ButtonContainerColorAnimation"
             )
 
-            val normalTextSize = MaterialTheme.typography.headlineLargeEmphasized.fontSize
-
-            val targetFontSize = if (isPressed) normalTextSize * 1.2f else normalTextSize
-
-            val animatedFontSize by animateFloatAsState(
-                targetValue = targetFontSize.value,
-                animationSpec = tween(durationMillis = 100),
-                label = "ButtonTextSizeAnimation"
-            )
-
             FilledTonalButton(
                 onClick = {
                     if (!disableHaptics) vibrate(context, 100)
                     onKeyClick(key)
                 },
-                modifier = Modifier.size(buttonSize),
+                modifier = Modifier
+                    .size(buttonSize)
+                    .semantics { contentDescription = key },
                 interactionSource = interactionSource,
                 shapes = ButtonShapes(
                     shape = CircleShape,
@@ -948,21 +834,12 @@ fun KeypadRow(
                 ),
                 elevation = ButtonDefaults.filledTonalButtonElevation()
             ) {
-                val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-
-                if (icons.isNotEmpty() && index < icons.size && icons[index] != null) {
+                if (icon != null) {
                     Icon(
-                        imageVector = icons[index]!!,
-                        contentDescription = key,
+                        imageVector = icon,
+                        contentDescription = null,
                         modifier = Modifier.size(buttonSize * 0.45f),
-                        tint = contentColor
-                    )
-                } else {
-                    Text(
-                        text = key,
-                        style = MaterialTheme.typography.headlineLargeEmphasized.copy(
-                            fontSize = animatedFontSize.sp
-                        ),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
             }

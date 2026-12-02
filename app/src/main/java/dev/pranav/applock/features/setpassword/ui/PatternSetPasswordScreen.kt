@@ -1,5 +1,6 @@
 package dev.pranav.applock.features.setpassword.ui
 
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -93,14 +94,16 @@ fun PatternSetPasswordScreen(
 
     val fragmentActivity = LocalActivity.current as? androidx.fragment.app.FragmentActivity
 
+    val canUseDeviceCredential = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+
     fun launchDeviceCredentialAuth() {
-        if (fragmentActivity == null) return
+        if (!canUseDeviceCredential || fragmentActivity == null) return
         val executor = ContextCompat.getMainExecutor(context)
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(context.getString(R.string.authenticate_to_reset_pin_title))
+            .setTitle(context.getString(R.string.authentication_greeting))
             .setSubtitle(context.getString(R.string.use_device_pin_pattern_password_subtitle))
             .setAllowedAuthenticators(
-                BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
             )
             .build()
         val biometricPrompt = BiometricPrompt(
@@ -119,7 +122,7 @@ fun PatternSetPasswordScreen(
 
     fun switchToPinMethod() {
         navController.navigate(Screen.SetPassword.route) {
-            popUpTo(Screen.SetPasswordPattern.route) { inclusive = true }
+            popUpTo(Screen.ChangePassword.route) { inclusive = true }
         }
     }
 
@@ -213,6 +216,7 @@ fun PatternSetPasswordScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
+                    Text(stringResource(R.string.authentication_greeting))
                     Text(
                         text = when {
                             isVerifyOldPasswordMode -> "Enter current Pattern"
@@ -259,14 +263,14 @@ fun PatternSetPasswordScreen(
                         textAlign = TextAlign.Center
                     )
 
-                    if (isVerifyOldPasswordMode) {
+                    if (isVerifyOldPasswordMode && canUseDeviceCredential) {
                         Spacer(modifier = Modifier.height(12.dp))
                         TextButton(onClick = { launchDeviceCredentialAuth() }) {
                             Text(stringResource(R.string.reset_using_device_password_button))
                         }
                     }
 
-                    if (isFirstTimeSetup && !isVerifyOldPasswordMode && !isConfirmationMode) {
+                    if (!isVerifyOldPasswordMode && !isConfirmationMode) {
                         TextButton(onClick = { switchToPinMethod() }) {
                             Text("Use PIN Instead")
                         }
@@ -353,6 +357,7 @@ fun PatternSetPasswordScreen(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Text(stringResource(R.string.authentication_greeting))
                     Text(
                         text = when {
                             isVerifyOldPasswordMode -> stringResource(R.string.enter_current_pin_label)
@@ -453,7 +458,7 @@ fun PatternSetPasswordScreen(
                         }
                     }
 
-                    if (isVerifyOldPasswordMode) {
+                    if (isVerifyOldPasswordMode && canUseDeviceCredential) {
                         TextButton(onClick = { launchDeviceCredentialAuth() }) {
                             Text(stringResource(R.string.reset_using_device_password_button))
                         }

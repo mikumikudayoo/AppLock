@@ -1,4 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="authentication_greeting" translatable="false">hi enaaaa</string>
     <string name="app_name">App Lock</string>
 
     <string name="device_admin_description">Prevents unauthorized people from uninstalling the app.</string>

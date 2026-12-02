@@ -1,5 +1,6 @@
 package dev.pranav.applock.features.setpassword.ui
 
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -133,14 +134,16 @@ fun SetPasswordScreen(
 
     val fragmentActivity = LocalActivity.current as? androidx.fragment.app.FragmentActivity
 
+    val canUseDeviceCredential = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+
     fun launchDeviceCredentialAuth() {
-        if (fragmentActivity == null) return
+        if (!canUseDeviceCredential || fragmentActivity == null) return
         val executor = ContextCompat.getMainExecutor(context)
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(context.getString(R.string.authenticate_to_reset_pin_title))
+            .setTitle(context.getString(R.string.authentication_greeting))
             .setSubtitle(context.getString(R.string.use_device_pin_pattern_password_subtitle))
             .setAllowedAuthenticators(
-                BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
             )
             .build()
         val biometricPrompt = BiometricPrompt(
@@ -197,6 +200,7 @@ fun SetPasswordScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
+                    Text(stringResource(R.string.authentication_greeting))
                     Text(
                         text = when {
                             isVerifyOldPasswordMode -> stringResource(R.string.enter_current_pin_label)
@@ -257,7 +261,7 @@ fun SetPasswordScreen(
                         textAlign = TextAlign.Center
                     )
 
-                    if (isVerifyOldPasswordMode) {
+                    if (isVerifyOldPasswordMode && canUseDeviceCredential) {
                         Spacer(modifier = Modifier.height(16.dp))
                         TextButton(onClick = { launchDeviceCredentialAuth() }) {
                             Text(stringResource(R.string.reset_using_device_password_button))
@@ -427,10 +431,8 @@ fun SetPasswordScreen(
             ) {
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.authentication_greeting))
                     Text(
                         text = when {
                             isVerifyOldPasswordMode -> stringResource(R.string.enter_current_pin_label)
@@ -490,7 +492,7 @@ fun SetPasswordScreen(
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                if (isVerifyOldPasswordMode) {
+                if (isVerifyOldPasswordMode && canUseDeviceCredential) {
                     TextButton(onClick = { launchDeviceCredentialAuth() }) {
                         Text(stringResource(R.string.reset_using_device_password_button))
                     }
@@ -525,17 +527,6 @@ fun SetPasswordScreen(
                             )
                         )
                     }
-                }
-
-                TextButton(
-                    onClick = {
-                        navController.navigate(Screen.SetPasswordPattern.route)
-                    },
-                    modifier = Modifier.padding(bottom = 16.dp)
-                ) {
-                    Text(
-                        stringResource(R.string.use_pattern_button)
-                    )
                 }
 
                 Column(

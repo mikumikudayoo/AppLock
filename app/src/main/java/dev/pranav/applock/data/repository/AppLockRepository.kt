@@ -41,11 +41,6 @@ class AppLockRepository(private val context: Context) {
     fun setLockType(lockType: String) = preferencesRepository.setLockType(lockType)
     fun getLockType(): String = preferencesRepository.getLockType()
 
-    fun setBiometricAuthEnabled(enabled: Boolean) =
-        preferencesRepository.setBiometricAuthEnabled(enabled)
-
-    fun isBiometricAuthEnabled(): Boolean = preferencesRepository.isBiometricAuthEnabled()
-
     fun setUseMaxBrightness(enabled: Boolean) = preferencesRepository.setUseMaxBrightness(enabled)
     fun shouldUseMaxBrightness(): Boolean = preferencesRepository.shouldUseMaxBrightness()
     fun setDisableHaptics(enabled: Boolean) = preferencesRepository.setDisableHaptics(enabled)

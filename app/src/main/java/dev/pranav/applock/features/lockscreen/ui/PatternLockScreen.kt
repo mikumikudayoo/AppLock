@@ -13,12 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,7 +38,6 @@ import com.mrhwsn.composelock.PatternLock
 import dev.pranav.applock.R
 import dev.pranav.applock.core.utils.appLockRepository
 import dev.pranav.applock.core.utils.vibrate
-import dev.pranav.applock.ui.icons.Fingerprint
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalAnimationApi::class)
 @Composable
@@ -51,8 +46,7 @@ fun PatternLockScreen(
     fromMainActivity: Boolean = false,
     lockedAppName: String? = null,
     triggeringPackageName: String? = null,
-    onPatternAttempt: ((pattern: String) -> Boolean)? = null,
-    onBiometricAuth: (() -> Unit)? = null
+    onPatternAttempt: ((pattern: String) -> Boolean)? = null
 ) {
     val appLockRepository = LocalContext.current.appLockRepository()
     val context = LocalContext.current
@@ -124,6 +118,7 @@ fun PatternLockScreen(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        Text(stringResource(R.string.authentication_greeting))
                         Text(
                             text = if (!fromMainActivity && !lockedAppName.isNullOrEmpty())
                                 "Continue to $lockedAppName"
@@ -155,22 +150,6 @@ fun PatternLockScreen(
                         }
                     }
 
-                    if (appLockRepository.isBiometricAuthEnabled() && onBiometricAuth != null) {
-                        FilledTonalIconButton(
-                            onClick = { onBiometricAuth() },
-                            modifier = Modifier.size(44.dp),
-                            shape = RoundedCornerShape(40),
-                        ) {
-                            Icon(
-                                imageVector = Fingerprint,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(10.dp),
-                                contentDescription = stringResource(R.string.biometric_authentication_cd),
-                                tint = MaterialTheme.colorScheme.surfaceTint
-                            )
-                        }
-                    }
                 }
 
                 PatternLock(
@@ -197,15 +176,10 @@ fun PatternLockScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                LaunchedEffect(Unit) {
-                    if (appLockRepository.isBiometricAuthEnabled() && onBiometricAuth != null) {
-                        onBiometricAuth()
-                    }
-                }
-
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Text(stringResource(R.string.authentication_greeting))
                     Text(
                         text = if (!fromMainActivity && !lockedAppName.isNullOrEmpty())
                             "Continue to $lockedAppName"
@@ -240,24 +214,6 @@ fun PatternLockScreen(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    if (appLockRepository.isBiometricAuthEnabled() && onBiometricAuth != null) {
-                        FilledTonalIconButton(
-                            onClick = { onBiometricAuth() },
-                            modifier = Modifier.size(44.dp),
-                            shape = RoundedCornerShape(40),
-                        ) {
-                            Icon(
-                                imageVector = Fingerprint,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(10.dp),
-                                contentDescription = stringResource(R.string.biometric_authentication_cd),
-                                tint = MaterialTheme.colorScheme.surfaceTint
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-                    }
 
                     PatternLock(
                         modifier = Modifier

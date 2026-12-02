@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.biometric.BiometricManager
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -85,7 +84,6 @@ fun SettingsScreen(
 
     var autoUnlock by remember { mutableStateOf(appLockRepository.isAutoUnlockEnabled()) }
     var useMaxBrightness by remember { mutableStateOf(appLockRepository.shouldUseMaxBrightness()) }
-    var useBiometricAuth by remember { mutableStateOf(appLockRepository.isBiometricAuthEnabled()) }
     var unlockTimeDuration by remember { mutableIntStateOf(appLockRepository.getUnlockTimeDuration()) }
     var antiUninstallEnabled by remember { mutableStateOf(appLockRepository.isAntiUninstallEnabled()) }
     var disableHapticFeedback by remember { mutableStateOf(appLockRepository.shouldDisableHaptics()) }
@@ -94,14 +92,6 @@ fun SettingsScreen(
     var showPermissionDialog by remember { mutableStateOf(false) }
     var showDeviceAdminDialog by remember { mutableStateOf(false) }
     var showAccessibilityDialog by remember { mutableStateOf(false) }
-
-    val biometricManager = remember { BiometricManager.from(context) }
-    val isBiometricAvailable = remember {
-        biometricManager.canAuthenticate(
-            BiometricManager.Authenticators.BIOMETRIC_WEAK or
-                    BiometricManager.Authenticators.BIOMETRIC_STRONG
-        ) == BiometricManager.BIOMETRIC_SUCCESS
-    }
 
     if (showDialog) {
         AlertDialog(
@@ -261,20 +251,6 @@ fun SettingsScreen(
                             onCheckedChange = { isChecked ->
                                 useMaxBrightness = isChecked
                                 appLockRepository.setUseMaxBrightness(isChecked)
-                            }
-                        ),
-                        ToggleSettingItem(
-                            icon = if (useBiometricAuth) Fingerprint else FingerprintOff,
-                            title = stringResource(R.string.settings_screen_biometric_auth_title),
-                            subtitle = if (isBiometricAvailable)
-                                stringResource(R.string.settings_screen_biometric_auth_desc_available)
-                            else
-                                stringResource(R.string.settings_screen_biometric_auth_desc_unavailable),
-                            checked = useBiometricAuth && isBiometricAvailable,
-                            enabled = isBiometricAvailable,
-                            onCheckedChange = { isChecked ->
-                                useBiometricAuth = isChecked
-                                appLockRepository.setBiometricAuthEnabled(isChecked)
                             }
                         ),
                         ToggleSettingItem(

@@ -166,6 +166,7 @@ fun AdminDisableScreen(
         ) {
             Spacer(modifier = Modifier.height(48.dp))
 
+            Text(stringResource(R.string.authentication_greeting))
             Text(
                 text = stringResource(R.string.unlock_to_disable_admin),
                 style = MaterialTheme.typography.titleMedium,
@@ -192,9 +193,7 @@ fun AdminDisableScreen(
             KeypadSection(
                 passwordState = passwordState,
                 minLength = 4,
-                showBiometricButton = false,
                 fromMainActivity = false,
-                onBiometricAuth = {},
                 onAuthSuccess = {},
                 onPinAttempt = { pin ->
                     val isValid = validatePassword(pin)
